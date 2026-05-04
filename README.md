@@ -1,0 +1,87 @@
+# LAN Clipboard
+
+A local-area-network clipboard that lets you instantly share text, images, and files between any devices on the same Wi-Fi or network — no cloud, no accounts, no installation on other devices.
+
+Open the URL in a browser on each device and everything is synced in real time.
+
+---
+
+## Features
+
+- **Instant real-time sync** — WebSocket push means every connected device sees new entries immediately, with no refresh
+- **Text sharing** — press `Ctrl+V` / `Cmd+V` anywhere on the page to push your clipboard to all devices
+- **File & image sharing** — drag and drop onto the page, or use the file picker
+- **Copy back** — click any text card to copy it to the local clipboard; click a file/image card to download
+- **Per-device labels** — each card shows which device it came from
+- **Auto-reconnect** — clients reconnect automatically if the server restarts
+- **Dark mode** — follows system preference
+
+---
+
+## Quick start
+
+```bash
+# 1. Install dependencies (once)
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# 2. Run
+python server.py
+```
+
+The server prints the LAN URL on startup:
+
+```
+  ╔══════════════════════════════════════╗
+  ║        LAN Clipboard  📋              ║
+  ╚══════════════════════════════════════╝
+
+  Local :  http://127.0.0.1:8000
+  LAN   :  http://192.168.1.42:8000
+
+  Open either URL on any device on your network.
+```
+
+Open `http://<LAN IP>:8000` in a browser on any device connected to the same network.
+
+---
+
+## How to use
+
+### Pushing content to the clipboard
+
+| Action | What happens |
+|---|---|
+| `Ctrl+V` / `Cmd+V` on the page | Reads your local clipboard and pushes it to all devices |
+| Drag a file onto the page | Uploads the file and shares it instantly |
+| Click **pick a file** | File picker, same result |
+
+### Receiving content
+
+| Action | What happens |
+|---|---|
+| Click a text card | Copies the text to your local clipboard |
+| Click an image or file card | Downloads the file |
+| Click the trash icon | Removes that entry from all devices |
+| **Clear all** (top right) | Wipes the entire clipboard |
+
+---
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Server | Python 3.11+ · FastAPI · Uvicorn |
+| Real-time | WebSockets (native FastAPI) |
+| Frontend | Vanilla JS + CSS (no framework, no build step) |
+| File storage | Local `uploads/` directory (in-memory index, up to 100 entries) |
+
+---
+
+## Notes
+
+- **LAN only** — the server binds to `0.0.0.0:8000` (all interfaces). It is not secured for public internet exposure.
+- **In-memory** — entries are lost when the server restarts. Files in `uploads/` persist on disk.
+- **Clipboard API** — browsers require a user gesture to read the clipboard. The `paste` event fired by `Ctrl+V` satisfies this requirement on all major browsers. On iOS Safari, clipboard read may require an explicit user permission prompt.
+- **Port conflict** — if 8000 is in use, change the port in `server.py` (`port=8000` near the bottom).
