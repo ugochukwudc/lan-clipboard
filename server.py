@@ -37,7 +37,8 @@ def _remove_files(file_id: str):
 
 def _sniff_type(path: Path) -> str:
     """Best-effort content type for legacy uploads that have no metadata."""
-    head = path.read_bytes()[:16] if path.stat().st_size else b""
+    with path.open("rb") as f:
+        head = f.read(16)
     if head.startswith(b"\x89PNG"):
         return "image/png"
     if head.startswith(b"\xff\xd8\xff"):
@@ -103,6 +104,15 @@ class ConnectionManager:
 
 
 manager = ConnectionManager()
+
+
+@app.middleware("http")
+async def no_cache_static(request: Request, call_next):
+    response = await call_next(request)
+    p = request.url.path
+    if not p.startswith(("/api", "/download")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.websocket("/ws")
@@ -253,6 +263,11 @@ def _push(entry: dict):
 async def help_markdown():
     """Raw README, so agents can fetch usage instructions: curl http://<host>/help.md"""
     return FileResponse(BASE_DIR / "README.md", media_type="text/markdown; charset=utf-8")
+
+
+@app.get("/history")
+async def history_page():
+    return FileResponse(BASE_DIR / "static" / "history.html")
 
 
 @app.get("/help")

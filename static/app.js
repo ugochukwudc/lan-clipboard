@@ -49,18 +49,15 @@
           break;
         case "add":
           addCard(msg.entry);
-          refreshHistoryIfOpen();
           break;
         case "delete":
           document.getElementById(`card-${msg.id}`)?.remove();
           syncCount();
-          refreshHistoryIfOpen();
           break;
         case "clear":
           cardsEl.innerHTML = "";
           cardsEl.appendChild(emptyState);
           syncCount();
-          refreshHistoryIfOpen();
           break;
       }
     };
@@ -330,93 +327,6 @@
       el.textContent = timeAgo(el.dataset.iso);
     });
   }, 60_000);
-
-  // ── Upload history (files persisted on disk) ──────────────────────────────────
-  const historyEl      = document.getElementById("history");
-  const historyBody    = document.getElementById("historyBody");
-  const historySummary = document.getElementById("historySummary");
-
-  async function loadHistory() {
-    const res = await fetch("/api/history");
-    renderHistory(await res.json());
-  }
-
-  function dayLabel(day) {
-    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const now = new Date();
-    const yest = new Date(now.getTime() - 86400000);
-    if (day === fmt(now)) return "Today";
-    if (day === fmt(yest)) return "Yesterday";
-    return new Date(day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
-  }
-
-  function renderHistory(items) {
-    const total = items.reduce((n, i) => n + i.size, 0);
-    historySummary.textContent = items.length ? `${items.length} file${items.length === 1 ? "" : "s"} · ${formatBytes(total)}` : "";
-    if (!items.length) {
-      historyBody.innerHTML = `<p class="history-empty">No uploads on disk.</p>`;
-      return;
-    }
-    const groups = new Map();
-    for (const it of items) {
-      const day = it.timestamp.slice(0, 10);
-      if (!groups.has(day)) groups.set(day, []);
-      groups.get(day).push(it);
-    }
-    historyBody.innerHTML = "";
-    for (const [day, list] of groups) {
-      const sec = document.createElement("details");
-      sec.className = "history-day";
-      sec.open = groups.size === 1 || sec.open;
-      const size = list.reduce((n, i) => n + i.size, 0);
-      sec.innerHTML = `
-        <summary>
-          <span class="history-day-label">${escHtml(dayLabel(day))}</span>
-          <span class="history-day-count">${list.length} file${list.length === 1 ? "" : "s"} · ${formatBytes(size)}</span>
-          <button class="icon-btn delete day-delete" title="Delete all files from this day">${trashIcon()}</button>
-        </summary>`;
-      sec.querySelector(".day-delete").addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!confirm(`Permanently delete ${list.length} file(s) from ${dayLabel(day)} from disk?`)) return;
-        await fetch(`/api/history?date=${day}`, { method: "DELETE" });
-        showToast("Deleted ✓");
-        loadHistory();
-      });
-      for (const it of list) sec.appendChild(historyRow(it));
-      historyBody.appendChild(sec);
-    }
-  }
-
-  function historyRow(it) {
-    const row = document.createElement("div");
-    row.className = "history-row";
-    const thumb = it.type === "image"
-      ? `<img class="history-thumb" src="/download/${it.id}" alt="" loading="lazy" />`
-      : `<div class="history-thumb file-icon">${fileIcon()}</div>`;
-    const time = new Date(it.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    row.innerHTML = `
-      ${thumb}
-      <div class="history-info">
-        <div class="file-name" title="${escHtml(it.filename)}">${escHtml(it.filename)}</div>
-        <div class="file-size">${formatBytes(it.size)} · ${escHtml(it.device)} · ${time}${it.in_clipboard ? " · on clipboard" : ""}</div>
-      </div>
-      <div class="card-actions">
-        <button class="icon-btn" title="Download" data-action="download">${downloadIcon()}</button>
-        <button class="icon-btn delete" title="Delete from disk" data-action="delete">${trashIcon()}</button>
-      </div>`;
-    row.querySelector("[data-action='download']").addEventListener("click", () => downloadFile(it.id, it.filename));
-    row.querySelector("[data-action='delete']").addEventListener("click", async () => {
-      if (!confirm(`Permanently delete "${it.filename}" from disk?`)) return;
-      await fetch(`/api/history/${it.id}`, { method: "DELETE" });
-      loadHistory();
-    });
-    return row;
-  }
-
-  historyEl.addEventListener("toggle", () => { if (historyEl.open) loadHistory(); });
-  // Keep an open history panel fresh when entries change elsewhere
-  function refreshHistoryIfOpen() { if (historyEl.open) loadHistory(); }
 
   // ── SVG icons ─────────────────────────────────────────────────────────────────
   function copyIcon() {

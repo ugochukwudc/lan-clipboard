@@ -21,6 +21,7 @@
       <span class="connected-indicator" id="connIndicator">
         <span class="dot"></span><span id="connText">Connecting…</span>
       </span>
+      <a class="btn-ghost" href="/history" title="Files saved on disk, grouped by day">History</a>
       <a class="btn-ghost" href="/help" id="helpLink" title="How to use LAN Clipboard (also for agents)">How to?</a>
       <button class="btn-ghost" id="clearAllBtn" title="Clear all entries">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -63,14 +64,6 @@
       </div>
     </div>
 
-    <!-- Historical uploads (files on disk) -->
-    <details class="history" id="history">
-      <summary>
-        <span>Upload history</span>
-        <span class="history-summary" id="historySummary"></span>
-      </summary>
-      <div class="history-body" id="historyBody">Loading…</div>
-    </details>
   </main>
 
   <!-- Toast -->

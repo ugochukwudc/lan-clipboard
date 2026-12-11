@@ -14,7 +14,7 @@ Open the URL in a browser on each device and everything is synced in real time.
 - **Copy back** — click any text card to copy it to the local clipboard; click a file/image card to download
 - **Per-device labels** — each card shows which device it came from
 - **Auto-reconnect** — clients reconnect automatically if the server restarts
-- **Upload history** — an expandable section under the cards lists every file still on disk, grouped by day, with download and delete (per file or per day)
+- **Upload history** — a separate page at `/history` (**History** link in the header) lists every file still on disk, grouped by day, with download and delete (per file or per day)
 - **Dark mode** — follows system preference
 - **Built-in help** — this document is served by the app itself at `/help` (rendered) and `/help.md` (raw, for agents)
 
@@ -67,7 +67,7 @@ Open `http://<LAN IP>:8080` in a browser on any device connected to the same net
 | Click an image or file card | Downloads the file |
 | Click the trash icon | Removes that entry from all devices |
 | **Clear all** (top right) | Wipes the entire clipboard |
-| Expand **Upload history** | Lists files persisted in `uploads/`, grouped by date. Download, delete one file, or delete a whole day from disk |
+| Click **History** (header) or open `/history` | Lists files persisted in `uploads/`, grouped by date. Download, delete one file, or delete a whole day from disk |
 
 ---
 
