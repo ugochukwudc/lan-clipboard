@@ -15,6 +15,8 @@ app = FastAPI()
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 MAX_ENTRIES = 100
+PORT = int(os.environ.get("PORT", "8080"))
+BASE_DIR = Path(__file__).resolve().parent
 
 entries: list[dict] = []
 
@@ -147,6 +149,17 @@ def _push(entry: dict):
             (UPLOAD_DIR / old["id"]).unlink(missing_ok=True)
 
 
+@app.get("/help.md")
+async def help_markdown():
+    """Raw README, so agents can fetch usage instructions: curl http://<host>/help.md"""
+    return FileResponse(BASE_DIR / "README.md", media_type="text/markdown; charset=utf-8")
+
+
+@app.get("/help")
+async def help_page():
+    return FileResponse(BASE_DIR / "static" / "help.html")
+
+
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
 
 
@@ -162,11 +175,13 @@ if __name__ == "__main__":
     print("  ║        LAN Clipboard  📋              ║")
     print("  ╚══════════════════════════════════════╝")
     print()
-    print(f"  Local :  http://127.0.0.1:8000")
-    print(f"  LAN   :  http://{lan_ip}:8000")
+    print(f"  Local :  http://127.0.0.1:{PORT}")
+    print(f"  LAN   :  http://{lan_ip}:{PORT}")
+    print()
+    print(f"  Help  :  http://{lan_ip}:{PORT}/help   (raw: /help.md)")
     print()
     print("  Open either URL on any device on your network.")
     print("  Press Ctrl+C to stop.")
     print()
 
-    uvicorn.run(app, host="0.0.0.0", port=8000, log_level="warning")
+    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="warning")

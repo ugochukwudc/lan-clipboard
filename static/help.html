@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAN Clipboard – How to</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-left"><span class="logo-text">LAN Clipboard · How to</span></div>
+    <div class="header-right">
+      <a class="btn-ghost" href="/help.md" title="Raw markdown, for agents / curl">Raw (.md)</a>
+      <a class="btn-ghost" href="/">← Back to clipboard</a>
+    </div>
+  </header>
+  <main class="help" id="doc">Loading…</main>
+  <script>
+    // Renders /help.md (the repo README) — the README is the single source of truth.
+    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const inline = s => esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+    function render(md) {
+      const out = [], lines = md.split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        if (l.startsWith("```")) {
+          const buf = []; i++;
+          while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]);
+          out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`);
+        } else if (/^#{1,4} /.test(l)) {
+          const n = l.match(/^#+/)[0].length;
+          out.push(`<h${n}>${inline(l.replace(/^#+ /, ""))}</h${n}>`);
+        } else if (l.startsWith("|")) {
+          const rows = [];
+          while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]); i--;
+          const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+          const body = rows.filter(r => !/^\|[\s\-|:]+\|$/.test(r));
+          out.push("<table>" + body.map((r, k) =>
+            "<tr>" + cells(r).map(c => `<${k ? "td" : "th"}>${inline(c)}</${k ? "td" : "th"}>`).join("") + "</tr>").join("") + "</table>");
+        } else if (/^\s*[-*] /.test(l)) {
+          const items = [];
+          while (i < lines.length && /^\s*[-*] /.test(lines[i])) items.push(`<li>${inline(lines[i++].replace(/^\s*[-*] /, ""))}</li>`); i--;
+          out.push(`<ul>${items.join("")}</ul>`);
+        } else if (/^---+$/.test(l)) out.push("<hr>");
+        else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+      }
+      return out.join("\n");
+    }
+    fetch("/help.md").then(r => r.text()).then(t => document.getElementById("doc").innerHTML = render(t))
+      .catch(() => document.getElementById("doc").textContent = "Could not load help. Try /help.md");
+  </script>
+</body>
+</html>

@@ -15,6 +15,7 @@ Open the URL in a browser on each device and everything is synced in real time.
 - **Per-device labels** — each card shows which device it came from
 - **Auto-reconnect** — clients reconnect automatically if the server restarts
 - **Dark mode** — follows system preference
+- **Built-in help** — this document is served by the app itself at `/help` (rendered) and `/help.md` (raw, for agents)
 
 ---
 
@@ -37,13 +38,13 @@ The server prints the LAN URL on startup:
   ║        LAN Clipboard  📋              ║
   ╚══════════════════════════════════════╝
 
-  Local :  http://127.0.0.1:8000
-  LAN   :  http://192.168.1.42:8000
+  Local :  http://127.0.0.1:8080
+  LAN   :  http://192.168.1.42:8080
 
   Open either URL on any device on your network.
 ```
 
-Open `http://<LAN IP>:8000` in a browser on any device connected to the same network.
+Open `http://<LAN IP>:8080` in a browser on any device connected to the same network.
 
 ---
 
@@ -68,6 +69,30 @@ Open `http://<LAN IP>:8000` in a browser on any device connected to the same net
 
 ---
 
+## For agents and scripts (HTTP API)
+
+You do not need a browser. Everything the UI does is a plain HTTP call, so any agent or script on the network can read and write the clipboard. Replace `$HOST` with the server address, e.g. `http://192.168.1.42:8080`. This page is available as raw markdown at `$HOST/help.md`.
+
+| Goal | Request |
+|---|---|
+| Push text | `curl -X POST $HOST/api/text -H 'Content-Type: application/json' -d '{"content":"hello","device":"my-agent"}'` |
+| Push a file or image | `curl -X POST "$HOST/api/upload?device=my-agent" -F file=@./report.pdf` |
+| List entries (newest first) | Open a WebSocket to `$HOST/ws`; the first message is `{"type":"init","entries":[...]}` |
+| Download a file or image | `curl -OJ $HOST/download/<entry id>` |
+| Delete one entry | `curl -X DELETE $HOST/api/entries/<entry id>` |
+| Clear everything | `curl -X DELETE $HOST/api/entries` |
+
+Notes:
+
+- `device` is a free-form label shown on the card. Use a recognisable name for your agent.
+- Text is trimmed; empty text returns `400`.
+- Both push endpoints return the created entry as JSON: `{"id", "type": "text"|"image"|"file", "content" or "filename"/"size"/"content_type", "device", "timestamp"}`. Keep the `id` to download or delete it later.
+- There is no plain REST "list" endpoint. To read current entries, connect to `/ws` and read the `init` message, for example with Python `websockets` or `websocat $HOST/ws`. Live changes arrive as `{"type":"add","entry":...}`, `{"type":"delete","id":...}` and `{"type":"clear"}`.
+- Only the 100 newest entries are kept; older ones (and their files) are evicted.
+- There is no authentication. Do not expose the server beyond a trusted network.
+
+---
+
 ## Stack
 
 | Layer | Technology |
@@ -81,7 +106,7 @@ Open `http://<LAN IP>:8000` in a browser on any device connected to the same net
 
 ## Notes
 
-- **LAN only** — the server binds to `0.0.0.0:8000` (all interfaces). It is not secured for public internet exposure.
+- **LAN only** — the server binds to `0.0.0.0:8080` (override with `PORT`) (all interfaces). It is not secured for public internet exposure.
 - **In-memory** — entries are lost when the server restarts. Files in `uploads/` persist on disk.
 - **Clipboard API** — browsers require a user gesture to read the clipboard. The `paste` event fired by `Ctrl+V` satisfies this requirement on all major browsers. On iOS Safari, clipboard read may require an explicit user permission prompt.
-- **Port conflict** — if 8000 is in use, change the port in `server.py` (`port=8000` near the bottom).
+- **Port conflict** — if 8080 is in use, set the `PORT` env var: `PORT=9000 python server.py`.
