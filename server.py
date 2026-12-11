@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, File, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,6 +23,10 @@ BASE_DIR = Path(__file__).resolve().parent
 entries: list[dict] = []
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "Unknown"
 
 
 def _meta_path(file_id: str) -> Path:
@@ -71,6 +75,7 @@ def _history_record(file_id: str) -> dict | None:
         "size": st.st_size,
         "content_type": ct,
         "device": meta.get("device", "Unknown"),
+        "source_ip": meta.get("source_ip"),
         "timestamp": meta.get("timestamp") or datetime.fromtimestamp(st.st_mtime).isoformat(),
         "legacy": not meta,
         "in_clipboard": any(e["id"] == file_id for e in entries),
@@ -136,7 +141,8 @@ async def add_text(request: Request):
         "id": str(uuid.uuid4()),
         "type": "text",
         "content": content,
-        "device": body.get("device", "Unknown"),
+        "device": body.get("device") or _client_ip(request),
+        "source_ip": _client_ip(request),
         "timestamp": datetime.now().isoformat(),
     }
     _push(entry)
@@ -145,7 +151,12 @@ async def add_text(request: Request):
 
 
 @app.post("/api/upload")
-async def upload_file(file: UploadFile = File(...), device: str = "Unknown"):
+async def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    device: str | None = Form(None),  # sent by the web UI as a form field
+    device_q: str | None = Query(None, alias="device"),  # ?device= for curl/agents
+):
     file_id = str(uuid.uuid4())
     data = await file.read()
     (UPLOAD_DIR / file_id).write_bytes(data)
@@ -158,7 +169,8 @@ async def upload_file(file: UploadFile = File(...), device: str = "Unknown"):
         "filename": file.filename,
         "size": len(data),
         "content_type": ct,
-        "device": device,
+        "device": device or device_q or _client_ip(request),
+        "source_ip": _client_ip(request),
         "timestamp": datetime.now().isoformat(),
     }
     _meta_path(file_id).write_text(json.dumps(entry))

@@ -79,7 +79,7 @@
     el.innerHTML = `${thumb}
       <div class="history-info">
         <div class="file-name" title="${esc(it.filename)}">${esc(it.filename)}</div>
-        <div class="file-size">${bytes(it.size)} · ${esc(it.device)} · ${time}${it.in_clipboard ? " · on clipboard" : ""}</div>
+        <div class="file-size">${bytes(it.size)} · ${esc(it.device)}${it.source_ip && it.source_ip !== it.device ? ` (${esc(it.source_ip)})` : ""} · ${time}${it.in_clipboard ? " · on clipboard" : ""}</div>
       </div>
       <div class="card-actions">
         <a class="icon-btn" title="Download" href="/download/${it.id}" download="${esc(it.filename)}">${dl}</a>

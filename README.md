@@ -89,7 +89,7 @@ You do not need a browser. Everything the UI does is a plain HTTP call, so any a
 
 Notes:
 
-- `device` is a free-form label shown on the card. Use a recognisable name for your agent.
+- `device` is a free-form label shown on the card (query param `?device=` or form field). If omitted, the client's IP is used. The client IP is always recorded as `source_ip`.
 - Text is trimmed; empty text returns `400`.
 - Both push endpoints return the created entry as JSON: `{"id", "type": "text"|"image"|"file", "content" or "filename"/"size"/"content_type", "device", "timestamp"}`. Keep the `id` to download or delete it later.
 - There is no plain REST "list" endpoint. To read current entries, connect to `/ws` and read the `init` message, for example with Python `websockets` or `websocat $HOST/ws`. Live changes arrive as `{"type":"add","entry":...}`, `{"type":"delete","id":...}` and `{"type":"clear"}`.
