@@ -14,6 +14,7 @@ Open the URL in a browser on each device and everything is synced in real time.
 - **Copy back** — click any text card to copy it to the local clipboard; click a file/image card to download
 - **Per-device labels** — each card shows which device it came from
 - **Auto-reconnect** — clients reconnect automatically if the server restarts
+- **Upload history** — an expandable section under the cards lists every file still on disk, grouped by day, with download and delete (per file or per day)
 - **Dark mode** — follows system preference
 - **Built-in help** — this document is served by the app itself at `/help` (rendered) and `/help.md` (raw, for agents)
 
@@ -66,6 +67,7 @@ Open `http://<LAN IP>:8080` in a browser on any device connected to the same net
 | Click an image or file card | Downloads the file |
 | Click the trash icon | Removes that entry from all devices |
 | **Clear all** (top right) | Wipes the entire clipboard |
+| Expand **Upload history** | Lists files persisted in `uploads/`, grouped by date. Download, delete one file, or delete a whole day from disk |
 
 ---
 
@@ -80,6 +82,9 @@ You do not need a browser. Everything the UI does is a plain HTTP call, so any a
 | List entries (newest first) | Open a WebSocket to `$HOST/ws`; the first message is `{"type":"init","entries":[...]}` |
 | Download a file or image | `curl -OJ $HOST/download/<entry id>` |
 | Delete one entry | `curl -X DELETE $HOST/api/entries/<entry id>` |
+| List files on disk (history) | `curl $HOST/api/history` returns JSON, newest first, with `filename`, `size`, `device`, `timestamp`, `in_clipboard` |
+| Delete a file from disk | `curl -X DELETE $HOST/api/history/<id>` |
+| Delete a day's uploads | `curl -X DELETE "$HOST/api/history?date=YYYY-MM-DD"` |
 | Clear everything | `curl -X DELETE $HOST/api/entries` |
 
 Notes:
@@ -107,6 +112,6 @@ Notes:
 ## Notes
 
 - **LAN only** — the server binds to `0.0.0.0:8080` (override with `PORT`) (all interfaces). It is not secured for public internet exposure.
-- **In-memory** — entries are lost when the server restarts. Files in `uploads/` persist on disk.
+- **In-memory** — clipboard cards are lost when the server restarts. Files in `uploads/` persist on disk, with a `<id>.meta.json` sidecar holding filename, device and time. They stay reachable through **Upload history**. Files uploaded before sidecars existed show as "Unnamed upload" dated by file modification time.
 - **Clipboard API** — browsers require a user gesture to read the clipboard. The `paste` event fired by `Ctrl+V` satisfies this requirement on all major browsers. On iOS Safari, clipboard read may require an explicit user permission prompt.
 - **Port conflict** — if 8080 is in use, set the `PORT` env var: `PORT=9000 python server.py`.

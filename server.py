@@ -1,12 +1,14 @@
 import json
 import os
 import socket
+import re
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, File, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -19,6 +21,59 @@ PORT = int(os.environ.get("PORT", "8080"))
 BASE_DIR = Path(__file__).resolve().parent
 
 entries: list[dict] = []
+
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _meta_path(file_id: str) -> Path:
+    return UPLOAD_DIR / f"{file_id}.meta.json"
+
+
+def _remove_files(file_id: str):
+    """Delete an upload (and its metadata sidecar) from disk."""
+    (UPLOAD_DIR / file_id).unlink(missing_ok=True)
+    _meta_path(file_id).unlink(missing_ok=True)
+
+
+def _sniff_type(path: Path) -> str:
+    """Best-effort content type for legacy uploads that have no metadata."""
+    head = path.read_bytes()[:16] if path.stat().st_size else b""
+    if head.startswith(b"\x89PNG"):
+        return "image/png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if head.startswith(b"GIF8"):
+        return "image/gif"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    if head.startswith(b"%PDF"):
+        return "application/pdf"
+    return "application/octet-stream"
+
+
+def _history_record(file_id: str) -> dict | None:
+    path = UPLOAD_DIR / file_id
+    if not UUID_RE.match(file_id) or not path.is_file():
+        return None
+    st = path.stat()
+    meta = {}
+    if _meta_path(file_id).exists():
+        try:
+            meta = json.loads(_meta_path(file_id).read_text())
+        except Exception:
+            meta = {}
+    ct = meta.get("content_type") or _sniff_type(path)
+    return {
+        "id": file_id,
+        "type": "image" if ct.startswith("image/") else "file",
+        "filename": meta.get("filename") or f"Unnamed upload {file_id[:8]}",
+        "size": st.st_size,
+        "content_type": ct,
+        "device": meta.get("device", "Unknown"),
+        "timestamp": meta.get("timestamp") or datetime.fromtimestamp(st.st_mtime).isoformat(),
+        "legacy": not meta,
+        "in_clipboard": any(e["id"] == file_id for e in entries),
+    }
 
 
 class ConnectionManager:
@@ -96,9 +151,49 @@ async def upload_file(file: UploadFile = File(...), device: str = "Unknown"):
         "device": device,
         "timestamp": datetime.now().isoformat(),
     }
+    _meta_path(file_id).write_text(json.dumps(entry))
     _push(entry)
     await manager.broadcast({"type": "add", "entry": entry})
     return entry
+
+
+@app.get("/api/history")
+async def history():
+    """All uploads currently on disk, newest first (survives server restarts)."""
+    records = [r for p in UPLOAD_DIR.iterdir() if (r := _history_record(p.name))]
+    records.sort(key=lambda r: r["timestamp"], reverse=True)
+    return records
+
+
+@app.delete("/api/history/{file_id}")
+async def delete_history_item(file_id: str):
+    if not UUID_RE.match(file_id):
+        raise HTTPException(status_code=400, detail="invalid id")
+    _drop_entry(file_id)
+    _remove_files(file_id)
+    await manager.broadcast({"type": "delete", "id": file_id})
+    return {"ok": True}
+
+
+@app.delete("/api/history")
+async def delete_history_day(date: str):
+    """Delete every upload whose date (YYYY-MM-DD) matches."""
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+    deleted = []
+    for p in list(UPLOAD_DIR.iterdir()):
+        r = _history_record(p.name)
+        if r and r["timestamp"].startswith(date):
+            _drop_entry(r["id"])
+            _remove_files(r["id"])
+            deleted.append(r["id"])
+    for fid in deleted:
+        await manager.broadcast({"type": "delete", "id": fid})
+    return {"ok": True, "deleted": len(deleted)}
+
+
+def _drop_entry(file_id: str):
+    entries[:] = [e for e in entries if e["id"] != file_id]
 
 
 @app.delete("/api/entries/{entry_id}")
@@ -107,7 +202,7 @@ async def delete_entry(entry_id: str):
     for e in list(entries):
         if e["id"] == entry_id:
             if e["type"] in ("file", "image"):
-                (UPLOAD_DIR / entry_id).unlink(missing_ok=True)
+                _remove_files(entry_id)
             entries.remove(e)
             break
     await manager.broadcast({"type": "delete", "id": entry_id})
@@ -119,7 +214,7 @@ async def clear_all():
     global entries
     for e in entries:
         if e["type"] in ("file", "image"):
-            (UPLOAD_DIR / e["id"]).unlink(missing_ok=True)
+            _remove_files(e["id"])
     entries.clear()
     await manager.broadcast({"type": "clear"})
     return {"ok": True}
@@ -137,6 +232,11 @@ async def download(entry_id: str):
                 filename=e.get("filename", entry_id),
                 media_type=e.get("content_type", "application/octet-stream"),
             )
+    rec = _history_record(entry_id)
+    if rec:
+        return FileResponse(
+            UPLOAD_DIR / entry_id, filename=rec["filename"], media_type=rec["content_type"]
+        )
     return JSONResponse({"error": "not found"}, status_code=404)
 
 
@@ -146,7 +246,7 @@ def _push(entry: dict):
     while len(entries) > MAX_ENTRIES:
         old = entries.pop()
         if old["type"] in ("file", "image"):
-            (UPLOAD_DIR / old["id"]).unlink(missing_ok=True)
+            _remove_files(old["id"])
 
 
 @app.get("/help.md")

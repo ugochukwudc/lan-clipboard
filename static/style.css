@@ -384,3 +384,19 @@ a.btn-ghost:hover { color: var(--text); border-color: var(--text-muted); backgro
 .help table { border-collapse: collapse; width: 100%; margin: 12px 0; }
 .help th, .help td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
 .help a { color: inherit; }
+
+/* ── Upload history ── */
+.history { margin-top: 32px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.history > summary, .history-day > summary { cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-weight: 600; list-style: none; }
+.history > summary::-webkit-details-marker, .history-day > summary::-webkit-details-marker { display: none; }
+.history > summary::before, .history-day > summary::before { content: "▸"; color: var(--text-muted); transition: transform .15s; }
+.history[open] > summary::before, .history-day[open] > summary::before { transform: rotate(90deg); }
+.history-summary, .history-day-count { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.history-day-count { margin-left: auto; }
+.history-body { padding: 0 8px 8px; }
+.history-empty { padding: 12px 16px; color: var(--text-muted); }
+.history-day > summary { font-size: 14px; padding: 8px 8px; }
+.history-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 28px; border-top: 1px solid var(--border); }
+.history-thumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
+.history-info { flex: 1; min-width: 0; }
+.history-info .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
