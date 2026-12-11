@@ -198,14 +198,14 @@ async def delete_history_item(file_id: str):
 
 
 @app.delete("/api/history")
-async def delete_history_day(date: str):
-    """Delete every upload whose date (YYYY-MM-DD) matches."""
-    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
-        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+async def delete_history_bulk(date: str | None = None, all: bool = False):
+    """Delete uploads from disk: ?date=YYYY-MM-DD for one day, or ?all=true for everything."""
+    if not all and not (date and re.match(r"^\d{4}-\d{2}-\d{2}$", date)):
+        raise HTTPException(status_code=400, detail="pass ?date=YYYY-MM-DD or ?all=true")
     deleted = []
     for p in list(UPLOAD_DIR.iterdir()):
         r = _history_record(p.name)
-        if r and r["timestamp"].startswith(date):
+        if r and (all or r["timestamp"].startswith(date)):
             _drop_entry(r["id"])
             _remove_files(r["id"])
             deleted.append(r["id"])

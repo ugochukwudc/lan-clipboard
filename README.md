@@ -14,7 +14,7 @@ Open the URL in a browser on each device and everything is synced in real time.
 - **Copy back** — click any text card to copy it to the local clipboard; click a file/image card to download
 - **Per-device labels** — each card shows which device it came from
 - **Auto-reconnect** — clients reconnect automatically if the server restarts
-- **Upload history** — a separate page at `/history` (**History** link in the header) lists every file still on disk, grouped by day, with download and delete (per file or per day)
+- **Upload history** — a separate page at `/history` (**History** link in the header) lists every file still on disk, grouped by day, with download and delete (per file, per day, or all at once)
 - **Dark mode** — follows system preference
 - **Built-in help** — this document is served by the app itself at `/help` (rendered) and `/help.md` (raw, for agents)
 
@@ -84,6 +84,7 @@ You do not need a browser. Everything the UI does is a plain HTTP call, so any a
 | Delete one entry | `curl -X DELETE $HOST/api/entries/<entry id>` |
 | List files on disk (history) | `curl $HOST/api/history` returns JSON, newest first, with `filename`, `size`, `device`, `timestamp`, `in_clipboard` |
 | Delete a file from disk | `curl -X DELETE $HOST/api/history/<id>` |
+| Delete all uploads from disk | `curl -X DELETE "$HOST/api/history?all=true"` |
 | Delete a day's uploads | `curl -X DELETE "$HOST/api/history?date=YYYY-MM-DD"` |
 | Clear everything | `curl -X DELETE $HOST/api/entries` |
 

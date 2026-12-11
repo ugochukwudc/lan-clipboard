@@ -26,6 +26,14 @@
     return new Date(day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
   }
 
+  const deleteAll = document.getElementById("deleteAll");
+  let count = 0;
+  deleteAll.addEventListener("click", async () => {
+    if (!confirm(`Permanently delete ALL ${count} uploaded file(s) from disk? This cannot be undone.`)) return;
+    await fetch("/api/history?all=true", { method: "DELETE" });
+    showToast("Deleted all ✓"); load();
+  });
+
   async function load() {
     try {
       const res = await fetch("/api/history");
@@ -37,6 +45,8 @@
   }
 
   function render(items) {
+    count = items.length;
+    deleteAll.hidden = !count;
     const total = items.reduce((n, i) => n + i.size, 0);
     summary.textContent = items.length ? `${items.length} file${items.length === 1 ? "" : "s"} · ${bytes(total)}` : "";
     if (!items.length) { body.innerHTML = `<p class="history-empty">No uploads on disk.</p>`; return; }
