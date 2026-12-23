@@ -41,11 +41,26 @@ The server prints the LAN URL on startup:
 
   Local :  http://127.0.0.1:8080
   LAN   :  http://192.168.1.42:8080
+  Name  :  http://lanclipboard.local:8080   (mDNS via zeroconf)
 
   Open either URL on any device on your network.
 ```
 
 Open `http://<LAN IP>:8080` in a browser on any device connected to the same network.
+
+### Friendly name (`lanclipboard.local`)
+
+The server advertises itself over mDNS, so you can use `http://lanclipboard.local:8080` instead of remembering the IP. Clients need nothing installed; only the machine running the server does.
+
+**Runners: please install `zeroconf`.** It's optional but recommended, since it works the same on macOS, Linux and Windows and cleans up after itself.
+
+```bash
+pip install zeroconf
+```
+
+Without it, the server falls back to `dns-sd` (macOS, built in) or `avahi-publish` (Linux, from `avahi-utils`). If none are available, the name isn't advertised and the IP URL still works. On Stripe's network, `zeroconf` must first be approved at https://amp.corp.stripe.com/artifact-review/.
+
+Set `MDNS_NAME` to change the name (default `lanclipboard`). Type the full `lanclipboard.local`, because a bare `lanclipboard` is treated as a search by browsers.
 
 ---
 

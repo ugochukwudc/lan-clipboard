@@ -1,7 +1,12 @@
+import atexit
 import json
 import os
+import shutil
+import signal
 import socket
 import re
+import subprocess
+import sys
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -290,12 +295,73 @@ async def help_page():
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
 
 
-if __name__ == "__main__":
-    hostname = socket.gethostname()
+MDNS_NAME = os.environ.get("MDNS_NAME", "lanclipboard")
+
+
+def _lan_ip() -> str:
+    """LAN IP of the interface used for outbound traffic (no packets are sent)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        lan_ip = socket.gethostbyname(hostname)
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
     except Exception:
-        lan_ip = "127.0.0.1"
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except Exception:
+            return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def start_mdns(ip: str, port: int, name: str = MDNS_NAME) -> str | None:
+    """Advertise <name>.local on the LAN. Registers cleanup via atexit.
+
+    Prefers the `zeroconf` package if installed, else falls back to `dns-sd`
+    (macOS) or `avahi-publish` (Linux). Returns the method used, or None.
+    """
+    host = f"{name}.local"
+
+    try:
+        from zeroconf import ServiceInfo, Zeroconf
+
+        zc = Zeroconf()
+        info = ServiceInfo(
+            "_http._tcp.local.",
+            f"{name}._http._tcp.local.",
+            addresses=[socket.inet_aton(ip)],
+            port=port,
+            server=f"{host}.",
+        )
+        zc.register_service(info)
+
+        def _cleanup():
+            zc.unregister_service(info)
+            zc.close()
+
+        atexit.register(_cleanup)
+        return "zeroconf"
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"  mDNS: zeroconf registration failed ({e}); trying native tools")
+
+    if sys.platform == "darwin" and shutil.which("dns-sd"):
+        cmd = ["dns-sd", "-P", name, "_http._tcp", "local", str(port), host, ip]
+        method = "dns-sd"
+    elif sys.platform.startswith("linux") and shutil.which("avahi-publish"):
+        cmd = ["avahi-publish", "-a", "-R", host, ip]
+        method = "avahi-publish"
+    else:
+        return None
+
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    atexit.register(proc.terminate)
+    return method
+
+
+if __name__ == "__main__":
+    lan_ip = _lan_ip()
+    mdns_method = start_mdns(lan_ip, PORT)
 
     print()
     print("  ╔══════════════════════════════════════╗")
@@ -304,6 +370,10 @@ if __name__ == "__main__":
     print()
     print(f"  Local :  http://127.0.0.1:{PORT}")
     print(f"  LAN   :  http://{lan_ip}:{PORT}")
+    if mdns_method:
+        print(f"  Name  :  http://{MDNS_NAME}.local:{PORT}   (mDNS via {mdns_method})")
+    else:
+        print("  Name  :  mDNS not advertised (install `zeroconf`, or dns-sd / avahi-publish)")
     print()
     print(f"  Help  :  http://{lan_ip}:{PORT}/help   (raw: /help.md)")
     print()
@@ -311,4 +381,7 @@ if __name__ == "__main__":
     print("  Press Ctrl+C to stop.")
     print()
 
+    # uvicorn re-raises SIGTERM with the original handler after shutdown; make that a
+    # normal exit so atexit hooks (mDNS cleanup) still run.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="warning")
