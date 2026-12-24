@@ -40,11 +40,23 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path d="M12 2v13M7 9l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
         </svg>
-        <p>
+        <p class="desktop-only">
           <strong>⌘V / Ctrl+V</strong> to push clipboard &nbsp;·&nbsp;
           <strong>Drop files</strong> here &nbsp;·&nbsp;
           or <label class="file-pick-label" for="filePicker">pick a file</label>
         </p>
+
+        <!-- Touch devices have no ⌘V: long-press → Paste into this box, then Push -->
+        <div class="touch-only compose">
+          <textarea id="composeText" rows="3"
+            placeholder="Long-press here and tap Paste (or type)"></textarea>
+          <div class="compose-actions">
+            <label class="file-pick-label" for="filePicker">pick a file</label>
+            <span class="spacer"></span>
+            <button type="button" class="btn-secondary" id="pasteBtn" hidden>Paste from clipboard</button>
+            <button type="button" class="btn-push" id="pushBtn">Push</button>
+          </div>
+        </div>
         <input type="file" id="filePicker" multiple hidden />
       </div>
     </div>

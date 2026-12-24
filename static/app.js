@@ -217,6 +217,8 @@
 
   // ── Paste event — push local clipboard to LAN ─────────────────────────────────
   document.addEventListener("paste", async (e) => {
+    // Pasting into the compose box just fills it; the user taps Push.
+    if (e.target === composeText) return;
     const items = e.clipboardData?.items ?? [];
 
     // Check for files / images first
@@ -236,6 +238,37 @@
       await pushText(text.trim());
     }
   });
+
+  // ── Compose box — for touch devices with no ⌘V / Ctrl+V ───────────────────────
+  const composeText = document.getElementById("composeText");
+  const pasteBtn = document.getElementById("pasteBtn");
+
+  async function pushCompose() {
+    const text = composeText.value.trim();
+    if (!text) { composeText.focus(); return; }
+    await pushText(text);
+    composeText.value = "";
+  }
+  document.getElementById("pushBtn").addEventListener("click", pushCompose);
+  composeText.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pushCompose(); }
+  });
+
+  // Clipboard read API only exists on HTTPS / localhost; on plain-HTTP LAN URLs the
+  // textarea (long-press → Paste) is the way in, so only show the button when it works.
+  if (window.isSecureContext && navigator.clipboard?.readText) {
+    pasteBtn.hidden = false;
+    pasteBtn.addEventListener("click", async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text?.trim()) await pushText(text.trim());
+        else showToast("Clipboard is empty");
+      } catch {
+        composeText.focus();
+        showToast("Clipboard blocked — long-press the box and tap Paste");
+      }
+    });
+  }
 
   async function pushText(text) {
     await fetch("/api/text", {
